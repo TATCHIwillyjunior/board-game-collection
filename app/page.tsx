@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { GameShelf } from "@/components/game-shelf";
-import { games, playSessions } from "@/lib/games";
+import { playSessions } from "@/lib/games";
 
 export const metadata: Metadata = {
   title: "Game Shelf",
@@ -21,20 +21,6 @@ export default function HomePage() {
         </p>
       </section>
 
-      <section
-        aria-label="Collection summary"
-        className="mb-10 grid gap-4 sm:grid-cols-2"
-      >
-        <div className="rounded-xl border border-zinc-200 bg-white p-5 text-zinc-900 shadow-sm">
-          <p className="text-sm text-zinc-600">Games in the collection</p>
-          <p className="mt-1 text-3xl font-semibold">{games.length}</p>
-        </div>
-        <div className="rounded-xl border border-zinc-200 bg-white p-5 text-zinc-900 shadow-sm">
-          <p className="text-sm text-zinc-600">Play sessions logged</p>
-          <p className="mt-1 text-3xl font-semibold">{playSessions.length}</p>
-        </div>
-      </section>
-
       <section aria-labelledby="games-heading">
         <div className="mb-4 flex items-end justify-between gap-4">
           <div>
@@ -52,7 +38,7 @@ export default function HomePage() {
             Add a game
           </Link>
         </div>
-        <GameShelf games={games} />
+        <GameShelf sessionCount={playSessions.length} />
       </section>
     </main>
   );

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import {
-  games,
+  getGames,
   getGameDetails,
   getGameBySlug,
   getSessionsByGameSlug,
@@ -12,17 +12,16 @@ type GamePageProps = {
   params: Promise<{ slug: string }>;
 };
 
-export function generateStaticParams() {
+export async function generateStaticParams() {
+  const games = await getGames();
   return games.map((game) => ({ slug: game.slug }));
 }
-
-export const dynamicParams = false;
 
 export async function generateMetadata({
   params,
 }: GamePageProps): Promise<Metadata> {
   const { slug } = await params;
-  const game = getGameBySlug(slug);
+  const game = await getGameBySlug(slug);
 
   if (!game) {
     return { title: "Game not found" };

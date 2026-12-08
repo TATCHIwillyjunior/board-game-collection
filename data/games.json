@@ -1,0 +1,35 @@
+[
+  {
+    "id": 1,
+    "slug": "moonlit-market",
+    "title": "Moonlit Market",
+    "description": "Trade curious wares with traveling merchants before the night market closes.",
+    "minPlayers": 2,
+    "maxPlayers": 4,
+    "playTimeMinutes": 35,
+    "complexity": "Light",
+    "coverImageUrl": null
+  },
+  {
+    "id": 2,
+    "slug": "skyward-signals",
+    "title": "Skyward Signals",
+    "description": "Coordinate a network of floating observatories to chart a shifting sky.",
+    "minPlayers": 1,
+    "maxPlayers": 5,
+    "playTimeMinutes": 50,
+    "complexity": "Medium",
+    "coverImageUrl": null
+  },
+  {
+    "id": 3,
+    "slug": "lanternwood-trails",
+    "title": "Lanternwood Trails",
+    "description": "Explore a changing woodland, gather supplies, and find the safest route home.",
+    "minPlayers": 2,
+    "maxPlayers": 6,
+    "playTimeMinutes": 60,
+    "complexity": "Heavy",
+    "coverImageUrl": null
+  }
+]

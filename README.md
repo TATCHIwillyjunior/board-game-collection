@@ -1,12 +1,15 @@
 # Board Game Collection
 
-A small shared board-game shelf built with the Next.js App Router. The current milestone uses invented sample data held in TypeScript; it has no API, database, or persistent write actions.
+A small shared board-game shelf built with the Next.js App Router. Milestone 2 adds a read/write API backed by a local JSON file; there is no database yet.
 
 ## Architecture
 
 ```text
 board-game-collection/
 ├── app/
+│   ├── api/
+│   │   └── games/
+│   │       └── route.ts         GET and POST /api/games
 │   ├── games/
 │   │   ├── [slug]/
 │   │   │   ├── error.tsx       Game-detail error boundary
@@ -24,8 +27,11 @@ board-game-collection/
 ├── components/
 │   ├── game-shelf.tsx          Player-count and complexity filters
 │   └── nav-link.tsx            Navigation link with active-page state
+├── data/
+│   └── games.json              Persistent sample games and newly added games
 ├── lib/
-│   └── games.ts                Sample games, sessions, and data helpers
+│   ├── games.ts                Server-only JSON data access and play sessions
+│   └── http.ts                 Shared API error and request-body helpers
 ├── public/                     Static assets
 │   ├── file.svg
 │   ├── globe.svg
@@ -45,22 +51,48 @@ board-game-collection/
 └── tsconfig.json
 ```
 
-The root layout provides the site-wide navigation and page-title template. `NavLink` uses the current pathname to set `aria-current`. The games layout is shared by `/games/new` and `/games/[slug]`.
+The root layout provides the site-wide navigation and page-title template. `NavLink` uses the current pathname to set `aria-current`. The games layout is shared by `/games/new` and `/games/[slug]`. The game shelf loads through the read API route, and the add-game form submits to the write route. `lib/games.ts` is server-only and reads/writes `data/games.json`; Server Components use this data layer directly rather than fetching their own API.
 
-The game-detail route awaits its `slug`, loads the matching game, and creates a title from that game. `generateStaticParams` prerenders the known sample slugs; `dynamicParams = false` makes unknown slugs return a 404. The simulated one-second data lookup lets the detail route demonstrate its loading state in development.
+The game-detail route awaits its `slug`, loads the matching game, and creates a title from that game. `generateStaticParams` prerenders the known sample slugs. Newly added games are also available at their generated slug.
 
 ## Routes
 
 | URL | Page |
 |---|---|
-| `/` | Game shelf with game-count and play-count summaries, plus filters for player count and complexity |
-| `/games/new` | Add-game form UI; saving is not implemented yet |
+| `/` | Game shelf loaded from the API, with game-count and play-count summaries and filters |
+| `/games/new` | Validated add-game form; submits to the API and shows the created game |
 | `/games/[slug]` | A game's details and its play-session history |
 | `/sessions` | All sample play sessions, newest first |
 
-## Sample data
+## API routes
 
-`lib/games.ts` defines the `BoardGame` and `PlaySession` types and exports the sample records. Each session's `gameSlug` matches a game's `slug`. To add a sample game, add it to `games`; add its sessions to `playSessions` using the same slug. Since known game pages are statically generated, rebuild after changing the game list.
+| Method and URL | Request | Success | Errors |
+|---|---|---|---|
+| `GET /api/games` | Optional `?complexity=Light`, `Medium`, or `Heavy` | `200`, JSON array of games | `400` for an invalid complexity; `500` generic server error |
+| `POST /api/games` | JSON object with `title`, `description`, `minPlayers`, `maxPlayers`, `playTimeMinutes`, `complexity`, and optional `coverImageUrl` | `201`, `{ "game": ... }`, with a `Location` header | `400` invalid JSON; `422` invalid fields; `500` generic server error |
+
+Example request body:
+
+```json
+{
+  "title": "Cedar Grove",
+  "description": "Build a woodland sanctuary for curious creatures.",
+  "minPlayers": 2,
+  "maxPlayers": 4,
+  "playTimeMinutes": 45,
+  "complexity": "Medium",
+  "coverImageUrl": null
+}
+```
+
+Run the app with `npm run dev`, then try one command per route:
+
+```bash
+curl.exe -i http://localhost:3000/api/games
+curl.exe -i -X POST http://localhost:3000/api/games -H "Content-Type: application/json" -d '{"title":"Cedar Grove","description":"Build a woodland sanctuary for curious creatures.","minPlayers":2,"maxPlayers":4,"playTimeMinutes":45,"complexity":"Medium","coverImageUrl":null}'
+```
+
+The POST command adds a game to the local JSON file. The data persists across app restarts. `lib/games.ts` defines the `BoardGame` and `PlaySession` types; each play session's `gameSlug` refers to a game slug. Play sessions remain invented sample data until the next milestone.
 
 ## Requirements
 

@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
-import { getGameBySlug, playSessions } from "@/lib/games";
+import { getGames, playSessions } from "@/lib/games";
 
 export const metadata: Metadata = {
   title: "Play Log",
   description: "Review recent board-game sessions and scores.",
 };
 
-export default function SessionsPage() {
+export default async function SessionsPage() {
+  const games = await getGames();
+  const gamesBySlug = new Map(games.map((game) => [game.slug, game]));
   const sessions = [...playSessions].sort(
     (a, b) => Date.parse(b.playedAt) - Date.parse(a.playedAt),
   );
@@ -20,7 +22,7 @@ export default function SessionsPage() {
 
       <ol className="mt-8 grid gap-4">
         {sessions.map((session) => {
-          const game = getGameBySlug(session.gameSlug);
+          const game = gamesBySlug.get(session.gameSlug);
           if (!game) {
             throw new Error(
               `Play session ${session.id} references unknown game ${session.gameSlug}.`,

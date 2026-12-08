@@ -1,3 +1,8 @@
+import "server-only";
+
+import { readFile, writeFile } from "node:fs/promises";
+import { join } from "node:path";
+
 export type BoardGame = {
   id: number;
   slug: string;
@@ -10,6 +15,8 @@ export type BoardGame = {
   coverImageUrl: string | null;
 };
 
+export type NewBoardGame = Omit<BoardGame, "id" | "slug">;
+
 export type PlaySession = {
   id: string;
   gameSlug: string;
@@ -20,44 +27,105 @@ export type PlaySession = {
   notes: string;
 };
 
-export const games: BoardGame[] = [
-  {
-    id: 1,
-    slug: "moonlit-market",
-    title: "Moonlit Market",
-    description:
-      "Trade curious wares with traveling merchants before the night market closes.",
-    minPlayers: 2,
-    maxPlayers: 4,
-    playTimeMinutes: 35,
-    complexity: "Light",
-    coverImageUrl: null,
-  },
-  {
-    id: 2,
-    slug: "skyward-signals",
-    title: "Skyward Signals",
-    description:
-      "Coordinate a network of floating observatories to chart a shifting sky.",
-    minPlayers: 1,
-    maxPlayers: 5,
-    playTimeMinutes: 50,
-    complexity: "Medium",
-    coverImageUrl: null,
-  },
-  {
-    id: 3,
-    slug: "lanternwood-trails",
-    title: "Lanternwood Trails",
-    description:
-      "Explore a changing woodland, gather supplies, and find the safest route home.",
-    minPlayers: 2,
-    maxPlayers: 6,
-    playTimeMinutes: 60,
-    complexity: "Heavy",
-    coverImageUrl: null,
-  },
-];
+const gamesFile = join(process.cwd(), "data", "games.json");
+let writeQueue: Promise<void> = Promise.resolve();
+
+function isRecord(value: unknown): value is Record<string, unknown> {
+  return typeof value === "object" && value !== null;
+}
+
+function isComplexity(
+  value: unknown,
+): value is NewBoardGame["complexity"] {
+  return value === "Light" || value === "Medium" || value === "Heavy";
+}
+
+function isBoardGame(value: unknown): value is BoardGame {
+  if (!isRecord(value)) return false;
+  const game = value;
+
+  return (
+    typeof game.id === "number" &&
+    typeof game.slug === "string" &&
+    typeof game.title === "string" &&
+    typeof game.description === "string" &&
+    typeof game.minPlayers === "number" &&
+    typeof game.maxPlayers === "number" &&
+    typeof game.playTimeMinutes === "number" &&
+    isComplexity(game.complexity) &&
+    (typeof game.coverImageUrl === "string" || game.coverImageUrl === null)
+  );
+}
+
+export async function getGames(): Promise<BoardGame[]> {
+  const contents = await readFile(gamesFile, "utf8");
+  const value: unknown = JSON.parse(contents);
+
+  if (!Array.isArray(value) || !value.every(isBoardGame)) {
+    throw new Error("The game data file has an invalid shape.");
+  }
+
+  return value;
+}
+
+function makeSlug(title: string, existingGames: BoardGame[]): string {
+  const base =
+    title
+    .normalize("NFKD")
+    .replace(/\p{Diacritic}/gu, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-|-$/g, "") || "game";
+
+  let slug = base;
+  let suffix = 2;
+  while (existingGames.some((game) => game.slug === slug)) {
+    slug = `${base}-${suffix}`;
+    suffix += 1;
+  }
+
+  return slug;
+}
+
+export function createGame(input: NewBoardGame): Promise<BoardGame> {
+  const operation = writeQueue.then(async () => {
+    const existingGames = await getGames();
+    const game: BoardGame = {
+      ...input,
+      id: existingGames.reduce((highest, current) => Math.max(highest, current.id), 0) + 1,
+      slug: makeSlug(input.title, existingGames),
+    };
+
+    await writeFile(
+      gamesFile,
+      `${JSON.stringify([...existingGames, game], null, 2)}\n`,
+      "utf8",
+    );
+
+    return game;
+  });
+
+  writeQueue = operation.then(
+    () => undefined,
+    () => undefined,
+  );
+
+  return operation;
+}
+
+export async function getGameBySlug(
+  slug: string,
+): Promise<BoardGame | undefined> {
+  const games = await getGames();
+  return games.find((game) => game.slug === slug);
+}
+
+export async function getGameDetails(
+  slug: string,
+): Promise<BoardGame | undefined> {
+  await new Promise((resolve) => setTimeout(resolve, 1000));
+  return getGameBySlug(slug);
+}
 
 export const playSessions: PlaySession[] = [
   {
@@ -114,17 +182,6 @@ export const playSessions: PlaySession[] = [
     notes: "A new market route made the final round unpredictable.",
   },
 ];
-
-export function getGameBySlug(slug: string): BoardGame | undefined {
-  return games.find((game) => game.slug === slug);
-}
-
-export async function getGameDetails(
-  slug: string,
-): Promise<BoardGame | undefined> {
-  await new Promise((resolve) => setTimeout(resolve, 1000));
-  return getGameBySlug(slug);
-}
 
 export function getSessionsByGameSlug(gameSlug: string): PlaySession[] {
   return playSessions.filter((session) => session.gameSlug === gameSlug);
