@@ -7,6 +7,8 @@ import {
   getGameBySlug,
   getSessionsByGameSlug,
 } from "@/lib/games";
+import { GameActions } from "@/components/game-actions";
+import { PlaySessionForm } from "@/components/play-session-form";
 
 type GamePageProps = {
   params: Promise<{ slug: string }>;
@@ -41,9 +43,7 @@ export default async function GameDetailsPage({ params }: GamePageProps) {
     notFound();
   }
 
-  const sessions = getSessionsByGameSlug(game.slug).sort(
-    (a, b) => Date.parse(b.playedAt) - Date.parse(a.playedAt),
-  );
+  const sessions = await getSessionsByGameSlug(game.slug);
 
   return (
     <main className="py-8">
@@ -79,6 +79,13 @@ export default async function GameDetailsPage({ params }: GamePageProps) {
           </div>
         </dl>
       </section>
+
+      <GameActions game={game} />
+      <PlaySessionForm
+        slug={game.slug}
+        minPlayers={game.minPlayers}
+        maxPlayers={game.maxPlayers}
+      />
 
       <section className="mt-10" aria-labelledby="history-heading">
         <div className="mb-4 flex flex-wrap items-end justify-between gap-3">

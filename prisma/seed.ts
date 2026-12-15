@@ -34,7 +34,7 @@ async function load<T>(file: string): Promise<T> {
 }
 
 async function main() {
-  const games = await load<SeedGame[]>("data/games.json");
+  const games = await load<SeedGame[]>("data/seed/games.json");
   const sessions = await load<SeedSession[]>("data/seed/sessions.json");
 
   await prisma.$executeRaw`TRUNCATE TABLE "Score", "PlaySession", "BoardGame" RESTART IDENTITY`;
@@ -48,6 +48,7 @@ async function main() {
       playTimeMinutes: game.playTimeMinutes,
       complexity: game.complexity,
       coverImageUrl: game.coverImageUrl,
+      playCount: sessions.filter((session) => session.gameSlug === game.slug).length,
     })),
   });
 

@@ -1,7 +1,8 @@
 import "server-only";
 
-import { readFile, writeFile } from "node:fs/promises";
-import { join } from "node:path";
+import { randomUUID } from "node:crypto";
+import { Prisma } from "@/generated/prisma/client";
+import { prisma } from "@/lib/prisma";
 
 export type BoardGame = {
   id: number;
@@ -13,9 +14,10 @@ export type BoardGame = {
   playTimeMinutes: number;
   complexity: "Light" | "Medium" | "Heavy";
   coverImageUrl: string | null;
+  playCount: number;
 };
 
-export type NewBoardGame = Omit<BoardGame, "id" | "slug">;
+export type NewBoardGame = Omit<BoardGame, "id" | "slug" | "playCount">;
 
 export type PlaySession = {
   id: string;
@@ -27,59 +29,40 @@ export type PlaySession = {
   notes: string;
 };
 
-const gamesFile = join(process.cwd(), "data", "games.json");
-let writeQueue: Promise<void> = Promise.resolve();
+export type NewPlaySession = Omit<PlaySession, "id" | "gameSlug">;
 
-function isRecord(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null;
-}
+type PlaySessionWithScores = Prisma.PlaySessionGetPayload<{
+  include: { scores: true };
+}>;
 
-function isComplexity(
-  value: unknown,
-): value is NewBoardGame["complexity"] {
-  return value === "Light" || value === "Medium" || value === "Heavy";
-}
-
-function isBoardGame(value: unknown): value is BoardGame {
-  if (!isRecord(value)) return false;
-  const game = value;
-
-  return (
-    typeof game.id === "number" &&
-    typeof game.slug === "string" &&
-    typeof game.title === "string" &&
-    typeof game.description === "string" &&
-    typeof game.minPlayers === "number" &&
-    typeof game.maxPlayers === "number" &&
-    typeof game.playTimeMinutes === "number" &&
-    isComplexity(game.complexity) &&
-    (typeof game.coverImageUrl === "string" || game.coverImageUrl === null)
-  );
+function toPlaySession(row: PlaySessionWithScores): PlaySession {
+  return {
+    id: row.id,
+    gameSlug: row.gameSlug,
+    playedAt: row.playedAt.toISOString().slice(0, 10),
+    playerCount: row.playerCount,
+    winnerName: row.winnerName,
+    scores: row.scores.map(({ playerName, score }) => ({ playerName, score })),
+    notes: row.notes,
+  };
 }
 
 export async function getGames(): Promise<BoardGame[]> {
-  const contents = await readFile(gamesFile, "utf8");
-  const value: unknown = JSON.parse(contents);
-
-  if (!Array.isArray(value) || !value.every(isBoardGame)) {
-    throw new Error("The game data file has an invalid shape.");
-  }
-
-  return value;
+  return prisma.boardGame.findMany({ orderBy: { id: "asc" } });
 }
 
-function makeSlug(title: string, existingGames: BoardGame[]): string {
+async function makeSlug(title: string): Promise<string> {
   const base =
     title
-    .normalize("NFKD")
-    .replace(/\p{Diacritic}/gu, "")
-    .toLowerCase()
-    .replace(/[^a-z0-9]+/g, "-")
-    .replace(/^-|-$/g, "") || "game";
+      .normalize("NFKD")
+      .replace(/\p{Diacritic}/gu, "")
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-|-$/g, "") || "game";
 
   let slug = base;
   let suffix = 2;
-  while (existingGames.some((game) => game.slug === slug)) {
+  while (await prisma.boardGame.findUnique({ where: { slug }, select: { id: true } })) {
     slug = `${base}-${suffix}`;
     suffix += 1;
   }
@@ -87,37 +70,54 @@ function makeSlug(title: string, existingGames: BoardGame[]): string {
   return slug;
 }
 
-export function createGame(input: NewBoardGame): Promise<BoardGame> {
-  const operation = writeQueue.then(async () => {
-    const existingGames = await getGames();
-    const game: BoardGame = {
-      ...input,
-      id: existingGames.reduce((highest, current) => Math.max(highest, current.id), 0) + 1,
-      slug: makeSlug(input.title, existingGames),
-    };
-
-    await writeFile(
-      gamesFile,
-      `${JSON.stringify([...existingGames, game], null, 2)}\n`,
-      "utf8",
-    );
-
-    return game;
+export async function createGame(input: NewBoardGame): Promise<BoardGame> {
+  return prisma.boardGame.create({
+    data: { ...input, slug: await makeSlug(input.title) },
   });
+}
 
-  writeQueue = operation.then(
-    () => undefined,
-    () => undefined,
-  );
+export function hasPrismaCode(
+  error: unknown,
+  code: "P2002" | "P2003" | "P2025",
+): boolean {
+  return error instanceof Prisma.PrismaClientKnownRequestError && error.code === code;
+}
 
-  return operation;
+export async function updateGame(
+  slug: string,
+  input: NewBoardGame,
+): Promise<BoardGame | undefined> {
+  try {
+    return await prisma.boardGame.update({ where: { slug }, data: input });
+  } catch (error) {
+    if (hasPrismaCode(error, "P2025")) return undefined;
+    throw error;
+  }
+}
+
+export type DeleteGameResult =
+  | { ok: true }
+  | { ok: false; reason: "not_found" | "has_sessions" };
+
+export async function deleteGame(slug: string): Promise<DeleteGameResult> {
+  try {
+    await prisma.boardGame.delete({ where: { slug } });
+    return { ok: true };
+  } catch (error) {
+    if (hasPrismaCode(error, "P2025")) {
+      return { ok: false, reason: "not_found" };
+    }
+    if (hasPrismaCode(error, "P2003")) {
+      return { ok: false, reason: "has_sessions" };
+    }
+    throw error;
+  }
 }
 
 export async function getGameBySlug(
   slug: string,
 ): Promise<BoardGame | undefined> {
-  const games = await getGames();
-  return games.find((game) => game.slug === slug);
+  return (await prisma.boardGame.findUnique({ where: { slug } })) ?? undefined;
 }
 
 export async function getGameDetails(
@@ -127,62 +127,61 @@ export async function getGameDetails(
   return getGameBySlug(slug);
 }
 
-export const playSessions: PlaySession[] = [
-  {
-    id: "session-1",
-    gameSlug: "moonlit-market",
-    playedAt: "2026-10-24",
-    playerCount: 3,
-    winnerName: "Player A",
-    scores: [
-      { playerName: "Player A", score: 42 },
-      { playerName: "Player B", score: 35 },
-      { playerName: "Player C", score: 31 },
-    ],
-    notes: "A close finish after a late stall upgrade.",
-  },
-  {
-    id: "session-2",
-    gameSlug: "skyward-signals",
-    playedAt: "2026-11-02",
-    playerCount: 2,
-    winnerName: "Player B",
-    scores: [
-      { playerName: "Player A", score: 28 },
-      { playerName: "Player B", score: 34 },
-    ],
-    notes: "The western observatory completed the final constellation.",
-  },
-  {
-    id: "session-3",
-    gameSlug: "lanternwood-trails",
-    playedAt: "2026-11-09",
-    playerCount: 4,
-    winnerName: "Player C",
-    scores: [
-      { playerName: "Player A", score: 19 },
-      { playerName: "Player B", score: 22 },
-      { playerName: "Player C", score: 27 },
-      { playerName: "Player D", score: 21 },
-    ],
-    notes: "The group found the north trail just before dusk.",
-  },
-  {
-    id: "session-4",
-    gameSlug: "moonlit-market",
-    playedAt: "2026-11-15",
-    playerCount: 4,
-    winnerName: "Player D",
-    scores: [
-      { playerName: "Player A", score: 36 },
-      { playerName: "Player B", score: 39 },
-      { playerName: "Player C", score: 33 },
-      { playerName: "Player D", score: 41 },
-    ],
-    notes: "A new market route made the final round unpredictable.",
-  },
-];
+export async function getSessionsByGameSlug(
+  gameSlug: string,
+): Promise<PlaySession[]> {
+  const rows = await prisma.playSession.findMany({
+    where: { gameSlug },
+    orderBy: [{ playedAt: "desc" }, { id: "desc" }],
+    include: { scores: { orderBy: { id: "asc" } } },
+  });
+  return rows.map(toPlaySession);
+}
 
-export function getSessionsByGameSlug(gameSlug: string): PlaySession[] {
-  return playSessions.filter((session) => session.gameSlug === gameSlug);
+export async function createPlaySession(
+  gameSlug: string,
+  input: NewPlaySession,
+): Promise<PlaySession | undefined> {
+  try {
+    const row = await prisma.$transaction(async (transaction) => {
+      const session = await transaction.playSession.create({
+        data: {
+          id: randomUUID(),
+          gameSlug,
+          playedAt: new Date(`${input.playedAt}T00:00:00.000Z`),
+          playerCount: input.playerCount,
+          winnerName: input.winnerName,
+          notes: input.notes,
+          scores: { create: input.scores },
+        },
+        include: { scores: { orderBy: { id: "asc" } } },
+      });
+
+      await transaction.boardGame.update({
+        where: { slug: gameSlug },
+        data: { playCount: { increment: 1 } },
+      });
+
+      return session;
+    });
+
+    return toPlaySession(row);
+  } catch (error) {
+    if (hasPrismaCode(error, "P2003") || hasPrismaCode(error, "P2025")) {
+      return undefined;
+    }
+    throw error;
+  }
+}
+
+export async function getSessions(): Promise<PlaySession[]> {
+  const rows = await prisma.playSession.findMany({
+    orderBy: [{ playedAt: "desc" }, { id: "desc" }],
+    include: { scores: { orderBy: { id: "asc" } } },
+  });
+  return rows.map(toPlaySession);
+}
+
+export function getSessionCount(): Promise<number> {
+  return prisma.playSession.count();
 }

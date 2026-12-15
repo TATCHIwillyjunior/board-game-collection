@@ -21,6 +21,7 @@ function isBoardGame(value: unknown): value is BoardGame {
     typeof game.minPlayers === "number" &&
     typeof game.maxPlayers === "number" &&
     typeof game.playTimeMinutes === "number" &&
+    typeof game.playCount === "number" &&
     (game.complexity === "Light" ||
       game.complexity === "Medium" ||
       game.complexity === "Heavy") &&

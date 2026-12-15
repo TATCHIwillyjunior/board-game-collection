@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { getGames, playSessions } from "@/lib/games";
+import { getGames, getSessions } from "@/lib/games";
 
 export const metadata: Metadata = {
   title: "Play Log",
@@ -9,9 +9,7 @@ export const metadata: Metadata = {
 export default async function SessionsPage() {
   const games = await getGames();
   const gamesBySlug = new Map(games.map((game) => [game.slug, game]));
-  const sessions = [...playSessions].sort(
-    (a, b) => Date.parse(b.playedAt) - Date.parse(a.playedAt),
-  );
+  const sessions = await getSessions();
 
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10 sm:px-8">

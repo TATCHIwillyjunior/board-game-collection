@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { GameShelf } from "@/components/game-shelf";
-import { playSessions } from "@/lib/games";
+import { getSessionCount } from "@/lib/games";
 
 export const metadata: Metadata = {
   title: "Game Shelf",
   description: "Browse the board games in the shared collection.",
 };
 
-export default function HomePage() {
+export default async function HomePage() {
+  const sessionCount = await getSessionCount();
+
   return (
     <main className="mx-auto w-full max-w-5xl flex-1 px-6 py-10 sm:px-8">
       <section className="mb-10">
@@ -38,7 +40,7 @@ export default function HomePage() {
             Add a game
           </Link>
         </div>
-        <GameShelf sessionCount={playSessions.length} />
+        <GameShelf sessionCount={sessionCount} />
       </section>
     </main>
   );

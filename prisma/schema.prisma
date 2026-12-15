@@ -23,6 +23,7 @@ model BoardGame {
   playTimeMinutes Int
   complexity      Complexity
   coverImageUrl   String?
+  playCount       Int           @default(0)
   sessions        PlaySession[]
 }
 
