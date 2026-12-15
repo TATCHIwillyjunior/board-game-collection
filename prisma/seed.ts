@@ -8,6 +8,7 @@ const prisma = new PrismaClient({
 });
 
 type SeedGame = {
+  id: number;
   slug: string;
   title: string;
   description: string;
@@ -37,7 +38,18 @@ async function main() {
   const sessions = await load<SeedSession[]>("data/seed/sessions.json");
 
   await prisma.$executeRaw`TRUNCATE TABLE "Score", "PlaySession", "BoardGame" RESTART IDENTITY`;
-  await prisma.boardGame.createMany({ data: games });
+  await prisma.boardGame.createMany({
+    data: games.map((game) => ({
+      slug: game.slug,
+      title: game.title,
+      description: game.description,
+      minPlayers: game.minPlayers,
+      maxPlayers: game.maxPlayers,
+      playTimeMinutes: game.playTimeMinutes,
+      complexity: game.complexity,
+      coverImageUrl: game.coverImageUrl,
+    })),
+  });
 
   for (const session of sessions) {
     await prisma.playSession.create({

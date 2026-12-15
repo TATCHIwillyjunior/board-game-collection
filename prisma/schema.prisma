@@ -1,0 +1,50 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Complexity {
+  Light
+  Medium
+  Heavy
+}
+
+model BoardGame {
+  id              Int           @id @default(autoincrement())
+  slug            String        @unique
+  title           String
+  description     String
+  minPlayers      Int
+  maxPlayers      Int
+  playTimeMinutes Int
+  complexity      Complexity
+  coverImageUrl   String?
+  sessions        PlaySession[]
+}
+
+model PlaySession {
+  id          String    @id
+  gameSlug    String
+  playedAt    DateTime  @db.Date
+  playerCount Int
+  winnerName  String
+  notes       String
+  game        BoardGame @relation(fields: [gameSlug], references: [slug], onDelete: Restrict)
+  scores      Score[]
+
+  @@index([gameSlug])
+}
+
+model Score {
+  id            Int         @id @default(autoincrement())
+  playerName    String
+  score         Int
+  playSessionId String
+  session       PlaySession @relation(fields: [playSessionId], references: [id], onDelete: Cascade)
+
+  @@unique([playSessionId, playerName])
+}
