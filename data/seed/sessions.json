@@ -1,0 +1,55 @@
+[
+  {
+    "id": "session-1",
+    "gameSlug": "moonlit-market",
+    "playedAt": "2026-10-24",
+    "playerCount": 3,
+    "winnerName": "Player A",
+    "scores": [
+      { "playerName": "Player A", "score": 42 },
+      { "playerName": "Player B", "score": 35 },
+      { "playerName": "Player C", "score": 31 }
+    ],
+    "notes": "A close finish after a late stall upgrade."
+  },
+  {
+    "id": "session-2",
+    "gameSlug": "skyward-signals",
+    "playedAt": "2026-11-02",
+    "playerCount": 2,
+    "winnerName": "Player B",
+    "scores": [
+      { "playerName": "Player A", "score": 28 },
+      { "playerName": "Player B", "score": 34 }
+    ],
+    "notes": "The western observatory completed the final constellation."
+  },
+  {
+    "id": "session-3",
+    "gameSlug": "lanternwood-trails",
+    "playedAt": "2026-11-09",
+    "playerCount": 4,
+    "winnerName": "Player C",
+    "scores": [
+      { "playerName": "Player A", "score": 19 },
+      { "playerName": "Player B", "score": 22 },
+      { "playerName": "Player C", "score": 27 },
+      { "playerName": "Player D", "score": 21 }
+    ],
+    "notes": "The group found the north trail just before dusk."
+  },
+  {
+    "id": "session-4",
+    "gameSlug": "moonlit-market",
+    "playedAt": "2026-11-15",
+    "playerCount": 4,
+    "winnerName": "Player D",
+    "scores": [
+      { "playerName": "Player A", "score": 36 },
+      { "playerName": "Player B", "score": 39 },
+      { "playerName": "Player C", "score": 33 },
+      { "playerName": "Player D", "score": 41 }
+    ],
+    "notes": "A new market route made the final round unpredictable."
+  }
+]
