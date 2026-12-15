@@ -1,6 +1,42 @@
 # Board Game Collection
 
-A shared board-game shelf built with the Next.js App Router, Prisma 7, and PostgreSQL. Games, play sessions, and player scores are stored in PostgreSQL through Prisma, with validated Route Handlers for full CRUD operations and session logging.
+A shared board-game shelf and play-history web application built with the Next.js App Router, TypeScript, Tailwind CSS, Prisma 7, and PostgreSQL.
+
+## What the project does
+
+Board Game Collection helps a group keep track of their shared board games and game-night results:
+
+- **Browse and filter the shelf (`/`)**: Displays collection summaries (games count and play sessions logged) and filters games live by player count (`1–6`) and complexity (`Light`, `Medium`, `Heavy`).
+- **Add games (`/games/new`)**: Provides a validated form to add a new game (title, description, min/max players, play time, complexity, optional cover image URL) with automatic unique slug generation.
+- **View, edit, delete, and log plays (`/games/[slug]`)**: Displays a game's specifications and play history, supports inline editing (`PUT`) and safe deletion (`DELETE`, blocked when play sessions exist), and lets players record new play sessions (`POST`) with per-player scores, winner, and notes.
+- **Review the global play log (`/sessions`)**: Lists all recorded play sessions across the collection, newest first.
+
+## Project milestones
+
+### Milestone 1 (`milestone-1`): App Router structure, Server vs. Client Components, and UX states
+
+- **Goal & concept**: Build the multi-page Next.js App Router foundation with nested layouts, dynamic routes, Server/Client Component boundaries, metadata, and resilient loading/error/404 UI using static in-memory sample data.
+- **Implemented in this project**:
+  - **Layouts & navigation**: `app/layout.tsx` provides the shared header and page-title template; `components/nav-link.tsx` uses `usePathname()` to set `aria-current`; `app/games/layout.tsx` wraps `/games/new` and `/games/[slug]`.
+  - **Pages & dynamic routes**: `/` (`app/page.tsx`) and `/sessions` (`app/sessions/page.tsx`) render as Server Components; `/games/[slug]` (`app/games/[slug]/page.tsx`) awaits `params`, generates dynamic metadata (`generateMetadata`), prerenders known slugs (`generateStaticParams`), and calls `notFound()` for unknown slugs.
+  - **Client interactivity & error/loading boundaries**: `components/game-shelf.tsx` handles client-side player-count and complexity filtering; `app/games/[slug]/loading.tsx`, `app/games/[slug]/error.tsx` (with `reset()`), and `app/not-found.tsx` handle loading and error states.
+
+### Milestone 2 (`milestone-2`): API Route Handlers, server validation, and JSON persistence
+
+- **Goal & concept**: Connect the front end to real HTTP Route Handlers, enforce a `server-only` data boundary, validate untrusted JSON inputs before writing, handle loading/error states in Client Components, and persist data across restarts in `data/games.json` with cache revalidation (`revalidatePath`).
+- **Implemented in this project**:
+  - **Server-only boundary & HTTP helpers**: `lib/games.ts` imported `"server-only"` to read/write `data/games.json`; `lib/http.ts` added `readJson` (`400` on malformed JSON), `jsonError`, and `serverError` (`500`).
+  - **Read/write API**: `app/api/games/route.ts` added `GET /api/games` (with optional `?complexity=` validation) and `POST /api/games` (`400` malformed JSON, `422` per-field errors, `201` with `Location` header, and `revalidatePath`).
+  - **Connected UI**: `components/game-shelf.tsx` switched to fetching `/api/games` with loading, error, and retry states; `app/games/new/page.tsx` submitted to `POST /api/games`, displayed per-field validation errors, and linked to the created `/games/[slug]`.
+
+### Milestone 3 (`milestone-3`): PostgreSQL, Prisma 7, full CRUD, and concurrency safety
+
+- **Goal & concept**: Replace the local JSON store with a relational PostgreSQL database through Prisma 7—modeling foreign-key delete rules deliberately, preventing lost updates with atomic increments and transactions, mapping Prisma errors (`P2025`, `P2003`, `P2002`) to HTTP status codes, completing full CRUD + session logging across API and UI, and verifying a reproducible fresh-clone setup.
+- **Implemented in this project**:
+  - **Database & seed setup**: `compose.yaml` (PostgreSQL 17 on port `5433`), `.env.example` (`.env` gitignored), `prisma7.config.ts`, pinned Prisma `7.10.1` packages, `postinstall`/`db:migrate`/`reset-data` scripts, and `prisma/seed.ts` seeding from `data/seed/games.json` and `data/seed/sessions.json`.
+  - **Relational schema & migrations (`prisma/schema.prisma`)**: `BoardGame` (`slug @unique`, `Complexity` enum, `playCount`) → `PlaySession` (`onDelete: Restrict` to protect play history) → `Score` (`onDelete: Cascade`, `@@unique([playSessionId, playerName])`), applied via committed migrations in `prisma/migrations/`.
+  - **Data layer & concurrency (`lib/prisma.ts`, `lib/games.ts`)**: `lib/prisma.ts` exports a `server-only` `PrismaClient` singleton (`@prisma/adapter-pg` + `globalThis`). `createPlaySession` wraps session creation and `playCount: { increment: 1 }` in `prisma.$transaction` so concurrent requests never lose counts. `P2025` and `P2003` map to `undefined` or typed failure results in `lib/games.ts`, and `P2002` maps to `409 Conflict` in Route Handlers.
+  - **Full CRUD & UI refresh**: `lib/validation.ts` validates games and play sessions; `app/api/games/[slug]/route.ts` (`GET`, `PUT`, `DELETE`) and `app/api/games/[slug]/sessions/route.ts` (`POST`) enforce `200`/`201`/`204`/`400`/`404`/`409`/`422`; `components/game-actions.tsx` and `components/play-session-form.tsx` provide edit, delete, and session-logging flows with loading/error states and `router.refresh()` / `revalidatePath` for fresh data.
 
 ## Architecture
 
